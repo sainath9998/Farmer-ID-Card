@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <title>Agri Record Card Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <style>
+        :root { --agri-green: #1b5e20; --gold: #ffd600; }
+        body { font-family: 'Arial', sans-serif; background: #f4f4f4; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        
+        .admin-panel { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); width: 100%; max-width: 800px; margin-bottom: 30px; border-top: 5px solid var(--agri-green); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .full { grid-column: span 2; }
+        input, select { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        label { font-weight: bold; font-size: 12px; display: block; margin-bottom: 4px; }
+        
+        #land-input-table { width: 100%; margin-top: 15px; border-collapse: collapse; }
+        #land-input-table th { font-size: 12px; background: #eee; }
+        
+        .btn-add { background: #2e7d32; color: white; border: none; padding: 5px 10px; cursor: pointer; border-radius: 3px; margin-top: 5px; }
+        .btn-gen { background: var(--agri-green); color: white; width: 100%; padding: 12px; border: none; border-radius: 5px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 20px; }
+
+        .output-area { display: none; gap: 40px; flex-wrap: wrap; justify-content: center; margin-top: 20px; }
+        .pvc-card { width: 450px; height: 280px; background: white; border: 1px solid #aaa; border-radius: 12px; position: relative; overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        
+        .card-header { background: var(--agri-green); color: white; padding: 8px 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--gold); }
+        .brand { font-size: 22px; font-weight: bold; }
+        .brand span { color: var(--gold); }
+        
+        .main-content { display: flex; padding: 15px; gap: 15px; }
+        .photo-box { width: 80px; height: 100px; border: 1px solid #ccc; background: #f9f9f9; }
+        .photo-box img { width: 100%; height: 100%; object-fit: cover; }
+        .info-text { font-size: 12px; line-height: 1.4; flex: 1; }
+        .info-text b { color: #333; }
+        .qr-box { position: absolute; right: 15px; top: 55px; }
+        .card-footer { position: absolute; bottom: 0; width: 100%; background: var(--agri-green); color: white; padding: 6px 15px; display: flex; justify-content: space-between; box-sizing: border-box; }
+
+        .land-display-table { width: 92%; margin: 10px auto; border-collapse: collapse; font-size: 10px; }
+        .land-display-table th, .land-display-table td { border: 1px solid #444; padding: 3px; text-align: center; }
+        .land-display-table th { background: #f0f0f0; }
+
+        @media print { .admin-panel, h2, .btn-print { display: none !important; } .output-area { display: flex !important; } .pvc-card { box-shadow: none; border: 1px solid #000; } }
+    </style>
+</head>
+<body>
+
+    <h2 style="color: var(--agri-green);">Agri Record Generator (Pro)</h2>
+
+    <div class="admin-panel">
+        <div class="form-grid">
+            <div class="full"><label>शेतकरी फोटो:</label><input type="file" id="f-photo" accept="image/*"></div>
+            <div><label>पूर्ण नाव (Name):</label><input type="text" id="f-name" placeholder="नामदेव राव"></div>
+            <div><label>जन्म तारीख (DOB):</label><input type="text" id="f-dob" placeholder="01/01/1980"></div>
+            <div><label>लिंग (Gender):</label><input type="text" id="f-gen" placeholder="पुरुष"></div>
+            <div><label>आधार नंबर:</label><input type="text" id="f-aadhaar" placeholder="0000 0000 0000"></div>
+            <div><label>मोबाइल नंबर:</label><input type="text" id="f-mob" placeholder="9876543210"></div>
+            <div><label>फार्मर आयडी:</label><input type="text" id="f-id" placeholder="MH-PUN-01"></div>
+            <div class="full"><label>संपूर्ण पत्ता (Address):</label><input type="text" id="f-addr" placeholder="मु. पो. ..."></div>
+        </div>
+
+        <h4 style="margin-bottom:5px; color: var(--agri-green);">जमिनीची माहिती (Land Details)</h4>
+        <table id="land-input-table">
+            <thead>
+                <tr>
+                    <th>जिल्हा</th><th>तालुका</th><th>गाव</th><th>गट नं</th><th>खाते क्र.</th><th>क्षेत्र</th>
+                </tr>
+            </thead>
+            <tbody id="land-rows">
+                <tr>
+                    <td><input type="text" class="l-dist" value="Pune"></td>
+                    <td><input type="text" class="l-tal" value="Khed"></td>
+                    <td><input type="text" class="l-vill"></td>
+                    <td><input type="text" class="l-gat"></td>
+                    <td><input type="text" class="l-kh"></td>
+                    <td><input type="text" class="l-area"></td>
+                </tr>
+            </tbody>
+        </table>
+        <button class="btn-add" onclick="addRow()">+ नवीन ओळ जोडा</button>
+        <button class="btn-gen" onclick="generateCard()">Generate Card</button>
+    </div>
+
+    <button class="btn-gen btn-print" id="printBtn" style="display:none; max-width: 200px; background: #444; margin-bottom: 20px;" onclick="window.print()">Print Card</button>
+
+    <div class="output-area" id="output">
+        <div class="pvc-card">
+            <div class="card-header">
+                <div class="brand">Agri <span>Stack</span></div>
+                <div style="font-size: 18px; font-weight: bold;">शेतकरी परिचय पत्र</div>
+            </div>
+            <div class="main-content">
+                <div class="photo-box"><img id="o-img" src=""></div>
+                <div class="info-text">
+                    <b>Name:</b> <span id="o-name"></span><br>
+                    <b>DOB:</b> <span id="o-dob"></span><br>
+		    <b>Gender:</b> <span id="o-gen"></span><br>
+                    <b>Aadhar No:</b> <span id="o-aadhaar"></span><br>
+                    <b>Mobile:</b> <span id="o-mob"></span><br>
+                    <b>Address:</b> <span id="o-addr" style="font-size: 11px;"></span>
+                </div>
+                <div class="qr-box" id="qrcode"></div>
+            </div>
+            <div class="card-footer">
+                <div style="color: var(--gold); font-weight: bold;">फार्मर आयडी</div>
+                <div style="font-size: 20px; font-weight: bold;" id="o-id"></div>
+            </div>
+        </div>
+
+        <div class="pvc-card">
+            <div class="card-header">
+                <div class="brand">Agri <span>Stack</span></div>
+                <div style="font-size: 18px; font-weight: bold;">जमिनीची माहिती</div>
+            </div>
+            <div style="padding: 10px;">
+                <table class="land-display-table">
+                    <thead>
+                        <tr><th>जिल्हा</th><th>तालुका</th><th>गाव</th><th>गट नं</th><th>खाते नं</th><th>क्षेत्र</th></tr>
+                    </thead>
+                    <tbody id="o-land-table-body"></tbody>
+                </table>
+            </div>
+            <div style="position: absolute; bottom: 9px; width: 100%; text-align: center; font-size: 11px; font-weight: bold; color: #FF0000;">
+                हे कार्ड वैयक्तिक वापरासाठी असून, सरकारी ओळखपत्र म्हणून मान्य नाही.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function addRow() {
+            const tbody = document.getElementById('land-rows');
+            const newRow = `<tr>
+                <td><input type="text" class="l-dist"></td>
+                <td><input type="text" class="l-tal"></td>
+                <td><input type="text" class="l-vill"></td>
+                <td><input type="text" class="l-gat"></td>
+                <td><input type="text" class="l-kh"></td>
+                <td><input type="text" class="l-area"></td>
+            </tr>`;
+            tbody.insertAdjacentHTML('beforeend', newRow);
+        }
+
+        function generateCard() {
+            const name = document.getElementById('f-name').value;
+            const dob = document.getElementById('f-dob').value;
+            const gen = document.getElementById('f-gen').value;
+            const mob = document.getElementById('f-mob').value;
+            const aadhaar = document.getElementById('f-aadhaar').value;
+            const id = document.getElementById('f-id').value;
+            const addr = document.getElementById('f-addr').value;
+
+            document.getElementById('o-name').innerText = name;
+            document.getElementById('o-dob').innerText = dob;
+            document.getElementById('o-gen').innerText = gen;
+            document.getElementById('o-mob').innerText = mob;
+            document.getElementById('o-aadhaar').innerText = aadhaar;
+            document.getElementById('o-id').innerText = id;
+            document.getElementById('o-addr').innerText = addr;
+
+            // Generate Smart QR Data (Combined string)
+            const qrData = `Name: ${name}\nID: ${id}\nDOB: ${dob}\nAadhaar: ${aadhaar}\nMob: ${mob}\nAddr: ${addr}`;
+
+            const qrC = document.getElementById("qrcode"); 
+            qrC.innerHTML = "";
+            new QRCode(qrC, { text: qrData, width: 75, height: 75 });
+
+            const rows = document.querySelectorAll('#land-rows tr');
+            const targetTable = document.getElementById('o-land-table-body');
+            targetTable.innerHTML = "";
+            rows.forEach(row => {
+                const vals = Array.from(row.querySelectorAll('input')).map(i => i.value);
+                if(vals[3]) { // check if Gat No exists
+                    targetTable.innerHTML += `<tr><td>${vals[0]}</td><td>${vals[1]}</td><td>${vals[2]}</td><td>${vals[3]}</td><td>${vals[4]}</td><td>${vals[5]}</td></tr>`;
+                }
+            });
+
+            const file = document.getElementById('f-photo').files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => document.getElementById('o-img').src = e.target.result;
+                reader.readAsDataURL(file);
+            }
+
+            document.getElementById('output').style.display = 'flex';
+            document.getElementById('printBtn').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
